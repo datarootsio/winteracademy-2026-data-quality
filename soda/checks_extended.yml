@@ -1,0 +1,66 @@
+# -----------------------------------------------------------------------------
+# EXTENDED CHECKS · used from exercise 02 onwards
+# -----------------------------------------------------------------------------
+# Adds the check families the starter file didn't cover:
+#   · schema check      (structural: are the columns there?)
+#   · valid values      (consistency: one canonical spelling)
+#   · valid min / max   (validity: numeric ranges)
+#   · freshness         (timeliness: is the data recent?)
+#   · failed rows       (custom SQL business rule)
+#   · attributes        (who owns the check)
+#
+# Expected result on a freshly generated avocados.duckdb:
+#   3 PASS  (schema, kind, freshness)
+#   3 FAIL  (region codes, weight range, organic price rule)
+#
+# Run:
+#   soda scan -d avocados -c soda/configuration.yml soda/checks_extended.yml
+# -----------------------------------------------------------------------------
+
+checks for orders:
+
+  # ── SCHEMA ──────────────────────────────────────────────────────────────────
+  - schema:
+      name: "expected columns are present"
+      fail:
+        when required column missing:
+          - order_id
+          - region
+          - kind
+          - weight_kg
+          - price_eur
+          - sold_at
+
+  # ── CONSISTENCY (valid values) ──────────────────────────────────────────────
+  - invalid_count(region) = 0:
+      name: "region uses the 5 allowed codes"
+      valid values: [BE, FR, NL, DE, LU]
+      # A check needs an owner. Attributes are free-form key/values that end
+      # up in the scan results (and in Soda Cloud, if you use it).
+      attributes:
+        owner: data-team@example.com
+
+  - invalid_count(kind) = 0:
+      name: "kind is conventional or organic"
+      valid values: [conventional, organic]
+
+  # ── VALIDITY (range) ────────────────────────────────────────────────────────
+  - invalid_count(weight_kg) = 0:
+      name: "weight is between 0.05 kg and 1 kg"
+      valid min: 0.05
+      valid max: 1.0
+
+  # ── TIMELINESS (freshness) ──────────────────────────────────────────────────
+  # Freshness = now minus MAX(sold_at). Watch out: one row dated 2099 would
+  # make MAX(sold_at) look "fresh" forever. The filter ignores future rows so
+  # a validity problem can't hide a timeliness problem.
+  - freshness(sold_at) < 1d:
+      name: "orders arrived in the last 24 hours"
+      filter: sold_at <= CURRENT_TIMESTAMP
+
+  # ── CUSTOM SQL CHECK ────────────────────────────────────────────────────────
+  # A business rule that mixes columns. Anything you can express as a SQL
+  # predicate, you can express as a Soda check.
+  - failed rows:
+      name: "organic avocados cost at least €1"
+      fail condition: kind = 'organic' AND price_eur < 1.0

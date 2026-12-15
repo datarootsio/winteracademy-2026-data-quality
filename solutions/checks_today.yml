@@ -1,0 +1,25 @@
+# -----------------------------------------------------------------------------
+# Exercise 03, step 2: content checks. Only run these once the schema gate
+# (checks_today_schema.yml) passes.
+#
+#   Incident A (negative prices)  → "price is never negative" fails
+#   Incident B (renamed column)   → caught by the schema gate instead
+#   Incident C (double insert)    → "order_id is unique" and the row count fail
+# -----------------------------------------------------------------------------
+
+checks for orders_today:
+
+  # Volume: yesterday's clean table had 200 rows. A real pipeline would learn
+  # this band from history (anomaly detection); here we hard-code it.
+  - row_count between 150 and 250:
+      name: "row count is in the usual band"
+
+  - duplicate_count(order_id) = 0:
+      name: "order_id is unique"
+
+  - missing_count(region) = 0:
+      name: "region is never null"
+
+  - invalid_count(price_eur) = 0:
+      name: "price is never negative"
+      valid min: 0

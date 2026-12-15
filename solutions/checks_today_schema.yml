@@ -1,0 +1,18 @@
+# -----------------------------------------------------------------------------
+# Exercise 03, step 1: the schema gate.
+#
+# Run this FIRST. If a column was renamed (incident B), every content check
+# that references it can't even compile: Soda reports a query error and the
+# whole scan aborts. A separate schema scan fails cleanly and tells you
+# exactly which column is missing.
+#
+#   soda scan -d avocados -c soda/configuration.yml solutions/checks_today_schema.yml \
+#     && soda scan -d avocados -c soda/configuration.yml solutions/checks_today.yml
+# -----------------------------------------------------------------------------
+
+checks for orders_today:
+  - schema:
+      name: "orders_today has the columns downstream expects"
+      fail:
+        when required column missing:
+          [order_id, region, kind, weight_kg, price_eur, sold_at]
